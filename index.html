@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tariq Compiler — Web C++ Compiler</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">TC</div>
+        <div class="brand-text">
+          <div class="brand-heading-row">
+            <h1 class="brand-title">Tariq Compiler</h1>
+            <span class="author-tag">Tariq Jameel &bull; Roll No: 2678</span>
+          </div>
+          <p class="brand-subtitle">Web C++ compiler with functions, classes, and inheritance</p>
+        </div>
+      </div>
+
+      <nav class="topbar-actions" aria-label="Compiler controls">
+        <label class="select-wrap" for="exampleSelect">
+          <span class="sr-only">Choose a C++ example</span>
+          <select id="exampleSelect" class="example-select" title="Load a C++ program"></select>
+        </label>
+        <div class="action-buttons">
+          <a href="Tariq_Jameel_2678_Report.pdf" target="_blank" rel="noopener" class="btn btn-secondary" title="Open printable PDF overview">
+            Project PDF
+          </a>
+          <button id="compileOnlyBtn" class="btn btn-secondary" type="button" title="Check syntax and types without running">
+            Check syntax
+          </button>
+          <button id="runBtn" class="btn btn-primary" type="button" title="Compile and run (Ctrl+Enter)">
+            Compile and run
+          </button>
+        </div>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Stepped Compilation Status Bar -->
+    <section class="pipeline-strip" aria-label="Compilation stages">
+      <div class="stages-track">
+        <div class="stage-pill" data-stage="lexer">
+          <span class="dot"></span>
+          <span>1. Lexer</span>
+        </div>
+        <div class="stage-pill" data-stage="parser">
+          <span class="dot"></span>
+          <span>2. Parser</span>
+        </div>
+        <div class="stage-pill" data-stage="semantic">
+          <span class="dot"></span>
+          <span>3. Semantic</span>
+        </div>
+        <div class="stage-pill" data-stage="ir">
+          <span class="dot"></span>
+          <span>4. IR &amp; Fold</span>
+        </div>
+        <div class="stage-pill" data-stage="vm">
+          <span class="dot"></span>
+          <span>5. Execute</span>
+        </div>
+      </div>
+      <div id="statusSummary" class="status-summary">Ready</div>
+    </section>
+
+    <!-- Main Split Workbench -->
+    <section class="workbench" aria-label="C++ editor and compiler output">
+      <!-- Editor Pane -->
+      <div class="pane editor-pane">
+        <div class="pane-header">
+          <div class="pane-title">
+            <span class="file-indicator" aria-hidden="true"></span>
+            <span>main.cpp</span>
+          </div>
+          <div class="pane-meta">
+            <span id="cursorPos">Ln 1, Col 1</span>
+            <button id="clearBtn" class="btn-mini" type="button">Reset</button>
+          </div>
+        </div>
+
+        <div class="editor-shell">
+          <pre id="lineNumbers" class="line-numbers" aria-hidden="true">1</pre>
+          <textarea
+            id="codeEditor"
+            class="code-editor"
+            spellcheck="false"
+            autocomplete="off"
+            autocapitalize="off"
+            aria-label="C++ source code editor"
+          ></textarea>
+        </div>
+
+        <div class="stdin-box">
+          <div class="stdin-header">
+            <label for="stdinInput">Program input for <code>cin &gt;&gt;</code></label>
+            <span class="stdin-hint">Separate values with spaces or new lines</span>
+          </div>
+          <textarea
+            id="stdinInput"
+            class="stdin-input"
+            rows="2"
+            placeholder="e.g. 5 12 8 15 5 10"
+          ></textarea>
+        </div>
+      </div>
+
+      <!-- Output & Internals Pane -->
+      <div id="outputPane" class="pane output-pane">
+        <div class="tabs" role="tablist" aria-label="Compiler views">
+          <button class="tab active" role="tab" aria-selected="true" data-tab="console">
+            Output
+          </button>
+          <button class="tab" role="tab" aria-selected="false" data-tab="tokens">
+            Tokens <span id="tokenCountBadge" class="badge">0</span>
+          </button>
+          <button class="tab" role="tab" aria-selected="false" data-tab="ast">
+            AST
+          </button>
+          <button class="tab" role="tab" aria-selected="false" data-tab="ir">
+            Symbols &amp; IR
+          </button>
+        </div>
+
+        <div class="tab-panels">
+          <div id="panel-console" class="tab-panel active" role="tabpanel">
+            <div id="diagnosticsBox" class="diagnostics hidden" role="alert"></div>
+            <pre id="consoleOutput" class="console-output">Run a program to view output here.</pre>
+            <div id="runMetrics" class="run-metrics"></div>
+          </div>
+
+          <div id="panel-tokens" class="tab-panel" role="tabpanel">
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Type</th>
+                    <th>Lexeme</th>
+                    <th>Pos</th>
+                  </tr>
+                </thead>
+                <tbody id="tokensBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div id="panel-ast" class="tab-panel" role="tabpanel">
+            <pre id="astView" class="code-dump"></pre>
+          </div>
+
+          <div id="panel-ir" class="tab-panel" role="tabpanel">
+            <div class="split-internal">
+              <div>
+                <h2 class="internal-heading">Symbol table</h2>
+                <div class="table-scroll compact">
+                  <table class="data-table">
+                    <thead>
+                      <tr>
+                        <th>Name</th>
+                        <th>Kind</th>
+                        <th>Type</th>
+                        <th>Scope</th>
+                        <th>Ln</th>
+                      </tr>
+                    </thead>
+                    <tbody id="symbolsBody"></tbody>
+                  </table>
+                </div>
+              </div>
+              <div>
+                <div class="ir-header-row">
+                  <h2 class="internal-heading">Three-address IR</h2>
+                  <span id="optBadge" class="opt-badge">0 constants folded</span>
+                </div>
+                <pre id="irView" class="code-dump ir-dump"></pre>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Editorial Reference: How It Works + Compiler Cons -->
+    <section id="how-it-works" class="reference-section">
+      <div class="section-intro">
+        <h2>How Tariq Compiler works</h2>
+        <p>Each run translates your C++ source through five ordered stages before printing output.</p>
+      </div>
+
+      <ol class="sequence-list">
+        <li>
+          <span class="seq-index">1</span>
+          <div>
+            <h3>Lexical analysis</h3>
+            <p>Reads raw source text, strips comments, and emits tokens such as <code>class</code>, <code>int</code>, identifiers, numbers, and operators like <code>::</code> and <code>-&gt;</code>.</p>
+          </div>
+        </li>
+        <li>
+          <span class="seq-index">2</span>
+          <div>
+            <h3>Syntax analysis</h3>
+            <p>Organizes tokens into an Abstract Syntax Tree covering functions, classes, constructors, inheritance, loops, and expressions.</p>
+          </div>
+        </li>
+        <li>
+          <span class="seq-index">3</span>
+          <div>
+            <h3>Semantic analysis</h3>
+            <p>Builds a scoped symbol table, resolves overloaded functions and methods, checks <code>public</code>/<code>private</code>/<code>protected</code> rules, and verifies types.</p>
+          </div>
+        </li>
+        <li>
+          <span class="seq-index">4</span>
+          <div>
+            <h3>Constant folding and IR</h3>
+            <p>Evaluates constant math at compile time (such as <code>10 + 20 * 2</code> to <code>50</code>) and lowers control flow and object calls into linear Three-Address Code.</p>
+          </div>
+        </li>
+        <li>
+          <span class="seq-index">5</span>
+          <div>
+            <h3>Virtual machine execution</h3>
+            <p>Steps through the IR inside a bounded browser VM with call stacks, object field tables, buffered <code>cin</code> input, and captured <code>cout</code> output.</p>
+          </div>
+        </li>
+      </ol>
+    </section>
+
+    <section id="compiler-cons" class="reference-section">
+      <div class="section-intro">
+        <h2>Compiler cons and scope</h2>
+        <p>Trade-offs inherent to compiled workflows alongside the intentional limits of this web C++ subset.</p>
+      </div>
+
+      <div class="cons-table">
+        <div class="cons-col">
+          <h3>General compiler cons</h3>
+          <dl class="spec-list">
+            <dt>Compile-before-run delay</dt>
+            <dd>The full source file must pass lexing, parsing, and semantic checks before any statement executes.</dd>
+
+            <dt>Platform-tied binaries</dt>
+            <dd>Native compilers such as GCC or Clang target a specific OS and CPU architecture, requiring separate builds per platform.</dd>
+
+            <dt>Cascading syntax errors</dt>
+            <dd>One missing semicolon or brace early in a program can cause multiple confusing errors later in the file.</dd>
+
+            <dt>Higher memory overhead</dt>
+            <dd>Maintaining AST nodes, symbol tables, and optimization passes uses more upfront memory than line-by-line scripting.</dd>
+          </dl>
+        </div>
+
+        <div class="cons-col">
+          <h3>Tariq Compiler subset limits</h3>
+          <dl class="spec-list">
+            <dt>Core C++ subset only</dt>
+            <dd>Supports functions, overloading, classes, structs, constructors, and single inheritance, but omits pointers, templates, and STL containers like <code>vector</code>.</dd>
+
+            <dt>Step-limited browser VM</dt>
+            <dd>Runs Three-Address Code in JavaScript (capped at 200,000 steps to prevent tab freezes) rather than generating native x86 or ARM binaries.</dd>
+
+            <dt>Pre-filled standard input</dt>
+            <dd>Values for <code>cin &gt;&gt;</code> must be provided in the input box before running instead of pausing mid-program for interactive prompts.</dd>
+
+            <dt>Single-file compilation</dt>
+            <dd>Recognizes <code>#include &lt;iostream&gt;</code> cleanly, without multi-file header linking or external libraries.</dd>
+          </dl>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p>Tariq Compiler — Created by <strong>Tariq Jameel</strong> (Roll No: <strong>2678</strong>) · <a href="Tariq_Jameel_2678_Report.pdf" target="_blank" rel="noopener">Project PDF</a> · <a href="#how-it-works">How it works</a> · <a href="#compiler-cons">Compiler cons</a></p>
+  </footer>
+
+  <script defer src="src/lexer.js"></script>
+  <script defer src="src/parser.js"></script>
+  <script defer src="src/semantic.js"></script>
+  <script defer src="src/ir_codegen.js"></script>
+  <script defer src="src/vm.js"></script>
+  <script defer src="src/compiler.js"></script>
+  <script defer src="src/examples.js"></script>
+  <script defer src="src/app.js"></script>
+</body>
+</html>
